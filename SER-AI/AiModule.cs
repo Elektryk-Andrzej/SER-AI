@@ -331,7 +331,7 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
             var code = sbCode.ToString().TrimEnd();
             sbCode.Clear();
             var footer = currentCodeBlockIsAutomaticallyVerified
-                ? "SER code automatically verified against the current runtime"
+                ? "This SER snippet is syntactically correct :white_check_mark:"
                 : null;
             currentCodeBlockIsAutomaticallyVerified = false;
 
