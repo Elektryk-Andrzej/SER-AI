@@ -49,6 +49,10 @@
 
     <ItemGroup>
 
+        <None Include="SER language specification.md"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest" />
+
         <!-- Copy the runtime reference set next to the executable. -->
         <None Include="$(SerReferenceRoot)/*.dll"
               Link="references\%(Filename)%(Extension)"
