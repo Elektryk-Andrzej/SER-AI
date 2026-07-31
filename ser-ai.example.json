@@ -1,0 +1,53 @@
+{
+  "DiscordToken": "PUT_DISCORD_BOT_TOKEN_HERE",
+  "AiApiKey": "PUT_AI_API_KEY_HERE",
+  "AiEndpoint": "https://openrouter.ai/api/v1",
+  "AiModel": "openai/gpt-5.6-luna",
+  "AiInputPricePerMillionTokensUsd": 0.50,
+  "AiOutputPricePerMillionTokensUsd": 3.00,
+
+  "DailyTokenLimit": 100000,
+  "DailyCostLimitUsd": 1.00,
+  "WeeklyLimitMultiplier": 7,
+  "MonthlyLimitMultiplier": 30,
+  "UsageLimitExemptRoleIds": [],
+  "UsageFilePath": "data/discord-ai-usage.json",
+
+  "OwnerUserIds": [],
+  "AllowedUserIds": [],
+  "AllowedGuildIds": [],
+
+  "MaxQuestionCharacters": 3000,
+  "MaxResponseCharacters": 12000,
+  "MaxConversationTurns": 12,
+  "SessionLifetimeMinutes": 30,
+  "RequestCooldownSeconds": 3,
+  "EnableMessageCommands": false,
+  "RegisterCommandsGlobally": true,
+
+  "LogFilePath": "logs/ser-ai.log",
+  "EnableAutomaticQuestionSuggestions": true,
+  "AutomaticSuggestionDelaySeconds": 20,
+  "AutomaticSuggestionQuietWindowSeconds": 120,
+  "AutomaticSuggestionMaxMessagesInWindow": 3,
+  "AutomaticSuggestionChannelCooldownMinutes": 15,
+
+  "EnableSerDocumentation": true,
+  "SerDocumentationUrl": "https://scriptedeventsreloaded.gitbook.io/docs",
+  "SerDocumentationCachePath": "data/ser-documentation.json",
+  "SerDocumentationRefreshHours": 24,
+  "SerDocumentationMaxPages": 250,
+  "SerDocumentationVerificationTimeoutSeconds": 5,
+  "SerDocumentationVerificationDelayMilliseconds": 250,
+  "SerDocumentationVerificationRetryCount": 1,
+  "EnableAutomaticSerCodeVerification": true,
+  "EnableAutomaticSerCodeCorrection": true,
+  "AutomaticSerCodeVerificationMaxBlocks": 20,
+
+  "EnableLabApiKnowledge": true,
+  "EnableScpSlWikiKnowledge": true,
+  "ScpSlWikiApiUrl": "https://en.scpslgame.com/api.php",
+  "ScpSlWikiCachePath": "data/scpsl-wiki-cache.json",
+  "ScpSlWikiCacheMinutes": 360,
+  "KnowledgeHttpTimeoutSeconds": 20
+}

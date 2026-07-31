@@ -1,0 +1,6 @@
+ser-ai.json
+ser-ai.local.json
+**/bin
+**/obj
+.idea
+.git

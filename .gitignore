@@ -1,0 +1,14 @@
+# Secrets and host-local configuration
+ser-ai.json
+ser-ai.local.json
+sssss.json
+logs/
+data/
+*.log
+SER-AI.tar
+
+# Build output and local IDE files
+**/bin/
+**/obj/
+.idea/
+*.DotSettings.user

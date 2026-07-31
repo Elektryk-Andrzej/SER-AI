@@ -1,0 +1,105 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net8.0</TargetFramework>
+        <RootNamespace>SER_AI</RootNamespace>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <Configurations>Debug;Release;Debug_Bot;Release_Bot;Debug_Console;Release_Console;console</Configurations>
+        <Platforms>AnyCPU</Platforms>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(Configuration)' == 'Debug_Bot'">
+      <DefineConstants>$(DefineConstants);BOT_MODE</DefineConstants>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(Configuration)' == 'Release_Bot'">
+      <DefineConstants>$(DefineConstants);BOT_MODE</DefineConstants>
+      <Optimize>true</Optimize>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(Configuration)' == 'Debug_Console'">
+      <DefineConstants>$(DefineConstants);CONSOLE_MODE</DefineConstants>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(Configuration)' == 'Release_Console'">
+      <DefineConstants>$(DefineConstants);CONSOLE_MODE</DefineConstants>
+      <Optimize>true</Optimize>
+    </PropertyGroup>
+
+    <!--
+      The host runs dotnet restore/run without environment variables. Release
+      references are therefore kept in the repository's references directory.
+      SL_DEV_REFERENCES remains a compatibility fallback for local Rider builds.
+    -->
+    <PropertyGroup>
+      <SerReferenceRoot Condition="'$(SerReferenceRoot)' == '' and Exists('$(MSBuildProjectDirectory)/references')">$(MSBuildProjectDirectory)/references</SerReferenceRoot>
+      <SerReferenceRoot Condition="'$(SerReferenceRoot)' == ''">$(SL_DEV_REFERENCES)</SerReferenceRoot>
+    </PropertyGroup>
+
+    
+    <ItemGroup>
+      <PackageReference Include="Discord.Net" Version="3.19.1" />
+      <PackageReference Include="ExMod.Exiled" Version="9.13.3" />
+      <PackageReference Include="Microsoft.Extensions.AI" Version="10.6.0" />
+      <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.6.0" />
+      <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+      <PackageReference Include="ModelContextProtocol" Version="0.8.0-preview.1" />
+      <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+      <PackageReference Include="Northwood.LabAPI" Version="1.1.6.1" />
+    </ItemGroup>
+
+    <ItemGroup>
+
+        <!-- Copy the runtime reference set next to the executable. -->
+        <None Include="$(SerReferenceRoot)/*.dll"
+              Link="references\%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"
+              Condition="Exists('$(SerReferenceRoot)')" />
+
+        <Reference Include="0Harmony">
+            <HintPath>$(SerReferenceRoot)/0Harmony.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+        <Reference Include="Assembly-CSharp">
+          <HintPath>$(SerReferenceRoot)/Assembly-CSharp.dll</HintPath>
+          <Private>true</Private>
+        </Reference>
+        <Reference Include="CommandSystem.Core">
+            <HintPath>$(SerReferenceRoot)/CommandSystem.Core.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+        <Reference Include="Mirror">
+            <HintPath>$(SerReferenceRoot)/Mirror.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+        <Reference Include="Pooling">
+            <HintPath>$(SerReferenceRoot)/Pooling.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+        <Reference Include="SER">
+          <HintPath>$(SerReferenceRoot)/SER.dll</HintPath>
+          <Private>true</Private>
+        </Reference>
+        <Reference Include="UnityEngine">
+            <HintPath>$(SerReferenceRoot)/UnityEngine.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+        <Reference Include="UnityEngine.CoreModule">
+            <HintPath>$(SerReferenceRoot)/UnityEngine.CoreModule.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+        <Reference Include="UnityEngine.PhysicsModule">
+            <HintPath>$(SerReferenceRoot)/UnityEngine.PhysicsModule.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+        <Reference Include="UnityEngine.UnityWebRequestModule">
+            <HintPath>$(SerReferenceRoot)/UnityEngine.UnityWebRequestModule.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+        <Reference Include="UncomplicatedCustomRoles-LabAPI">
+            <HintPath>$(SerReferenceRoot)/UncomplicatedCustomRoles-LabAPI.dll</HintPath>
+            <Private>true</Private>
+        </Reference>
+    </ItemGroup>
+
+</Project>
