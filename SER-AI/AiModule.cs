@@ -162,11 +162,15 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
             session.Gate.Release();
             var resetUtc = DiscordAiUsageStore.GetResetUtc(usage.ReachedLimit);
             var period = usage.ReachedLimit.ToString().ToLowerInvariant();
-            await RespondAsync(
-                $"You have reached your {period} AI usage limit. " +
-                $"{DiscordAiUsageStore.FormatAllowance(usage)}. " +
-                $"It resets <t:{resetUtc.ToUnixTimeSeconds()}:R>.",
-                ephemeral: true);
+            var limitEmbed = new EmbedBuilder()
+                .WithTitle($"{char.ToUpperInvariant(period[0])}{period[1..]} usage limit reached")
+                .WithDescription(
+                    $"You cannot start another AI request until this limit resets " +
+                    $"<t:{resetUtc.ToUnixTimeSeconds()}:R>.")
+                .AddField("Your allowance", DiscordAiUsageStore.FormatAllowanceDisplay(usage))
+                .WithColor(new Color(237, 66, 69))
+                .Build();
+            await RespondAsync(embed: limitEmbed, ephemeral: true);
             return;
         }
 
@@ -286,7 +290,8 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
         var sbText = new StringBuilder();
         var sbCode = new StringBuilder();
 
-        bool inCodeBlock = false;
+        bool inSerCodeBlock = false;
+        bool inRegularCodeBlock = false;
         bool currentCodeBlockIsAutomaticallyVerified = false;
         bool authorAdded = false;
 
@@ -352,54 +357,76 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
         
         // We parse line-by-line to:
         // 1) split on '---' (as Discord markdown doesn't support it),
-        // 2) isolate each code block into its own embed.
-        // 3) isolate markdown tables into their own embed.
+        // 2) isolate only SER code blocks into their own embed,
+        // 3) keep every other fenced code block inside the normal answer embed.
         var lines = content.Replace("\r\n", "\n").Split('\n');
         foreach (var line in lines)
         {
-            if (inCodeBlock)
+            if (inSerCodeBlock)
             {
                 sbCode.AppendLine(line);
 
                 if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
                 {
                     // Closing fence
-                    inCodeBlock = false;
+                    inSerCodeBlock = false;
                     foreach (var e in FlushCodeEmbed()) yield return e;
                 }
+
+                continue;
             }
-            else
+
+            if (inRegularCodeBlock)
             {
-                // Rule #2: if '---' is used, split into 2 embeds (treat as separator).
-                if (line.Trim() == "---")
-                {
-                    foreach (var e in FlushTextEmbed()) yield return e;
-                    continue;
-                }
-
-                // Rule #3: each code block => new embed.
-                if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
-                {
-                    foreach (var e in FlushTextEmbed()) yield return e;
-
-                    inCodeBlock = true;
-                    currentCodeBlockIsAutomaticallyVerified =
-                        hasAutomaticallyVerifiedSerCode &&
-                        line.Trim().Equals("```ser", StringComparison.OrdinalIgnoreCase);
-                    sbCode.AppendLine(line);
-                    continue;
-                }
-
                 sbText.AppendLine(line);
+
+                if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
+                    inRegularCodeBlock = false;
+
+                continue;
             }
+
+            // If '---' is used, split into 2 embeds (treat as separator).
+            if (line.Trim() == "---")
+            {
+                foreach (var e in FlushTextEmbed()) yield return e;
+                continue;
+            }
+
+            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
+            {
+                if (line.Trim()[3..].Trim().Equals("ser", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var e in FlushTextEmbed()) yield return e;
+
+                    inSerCodeBlock = true;
+                    currentCodeBlockIsAutomaticallyVerified = hasAutomaticallyVerifiedSerCode;
+                    sbCode.AppendLine(line);
+                }
+                else
+                {
+                    inRegularCodeBlock = true;
+                    sbText.AppendLine(line);
+                }
+
+                continue;
+            }
+
+            sbText.AppendLine(line);
         }
 
-        if (inCodeBlock)
+        if (inSerCodeBlock)
         {
             // If the assistant forgot to close the fence, close it so we don't leak formatting.
             currentCodeBlockIsAutomaticallyVerified = false;
             sbCode.Append("```");
             foreach (var e in FlushCodeEmbed()) yield return e;
+        }
+
+        if (inRegularCodeBlock)
+        {
+            // Keep incomplete non-SER blocks safe inside the normal answer embed too.
+            sbText.Append("```");
         }
 
         foreach (var e in FlushTextEmbed()) yield return e;
@@ -543,13 +570,20 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        await RespondAsync(
-            $"Conversation: {session.Turns}/{DiscordConversationStore.MaxTurns} turns\n" +
-            $"Model: {SerAiConfiguration.Current.AiModel}\n" +
-            $"Usage: {DiscordAiUsageStore.FormatAllowance(DiscordAiUsageStore.GetSnapshot(Context.User.Id, DiscordAiUsageStore.IsLimitExempt(Context.User)))}\n" +
-            $"Messages retained: {session.AiService.MessageCount}\n" +
-            $"Last activity: <t:{session.LastActivityUtc.ToUnixTimeSeconds()}:R>",
-            ephemeral: true);
+        var usage = DiscordAiUsageStore.GetSnapshot(
+            Context.User.Id,
+            DiscordAiUsageStore.IsLimitExempt(Context.User));
+        var statusEmbed = new EmbedBuilder()
+            .WithTitle("SER AI session")
+            .WithDescription(
+                $"**Conversation:** {session.Turns}/{DiscordConversationStore.MaxTurns} turns\n" +
+                $"**Messages retained:** {session.AiService.MessageCount}\n" +
+                $"**Model:** `{SerAiConfiguration.Current.AiModel}`\n" +
+                $"**Last activity:** <t:{session.LastActivityUtc.ToUnixTimeSeconds()}:R>")
+            .AddField("Usage limits", DiscordAiUsageStore.FormatAllowanceDisplay(usage))
+            .WithColor(new Color(88, 101, 242))
+            .Build();
+        await RespondAsync(embed: statusEmbed, ephemeral: true);
     }
 
     [SlashCommand("ser-log-status", "Test file logging and show the active log path (owner only)")]

@@ -78,6 +78,18 @@ internal static class DiscordAiUsageStore
             FormatPeriod("this month", snapshot.Monthly));
     }
 
+    public static string FormatAllowanceDisplay(UsageSnapshot snapshot)
+    {
+        if (snapshot.IsExempt)
+            return "`Exempt` Your Discord roles bypass the AI usage limits.";
+
+        return string.Join(
+            "\n\n",
+            FormatPeriodDisplay("Today", UsageLimitPeriod.Daily, snapshot.Daily),
+            FormatPeriodDisplay("This week", UsageLimitPeriod.Weekly, snapshot.Weekly),
+            FormatPeriodDisplay("This month", UsageLimitPeriod.Monthly, snapshot.Monthly));
+    }
+
     public static DateTimeOffset GetResetUtc(UsageLimitPeriod period)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -99,6 +111,62 @@ internal static class DiscordAiUsageStore
             : $"{FormatUsd(period.CostUsd)}/{FormatUsd(period.CostLimitUsd)}";
         var unlimited = period.TokenLimit == 0 && period.CostLimitUsd == 0 ? " (unlimited)" : string.Empty;
         return $"{tokens}, {cost} {label}{unlimited}";
+    }
+
+    private static string FormatPeriodDisplay(
+        string label,
+        UsageLimitPeriod periodType,
+        PeriodUsageSnapshot period)
+    {
+        var resetUtc = GetResetUtc(periodType);
+        if (period.TokenLimit == 0 && period.CostLimitUsd == 0)
+        {
+            return $"**{label}** · resets <t:{resetUtc.ToUnixTimeSeconds()}:R>\n" +
+                   $"`Unlimited` {period.TotalTokens:N0} tokens · {FormatUsd(period.CostUsd)} used";
+        }
+
+        var progress = GetLimitProgress(period);
+        var filledSegments = Math.Clamp((int)Math.Round(progress * 10m, MidpointRounding.AwayFromZero), 0, 10);
+        var progressBar = new string('█', filledSegments) + new string('░', 10 - filledSegments);
+        var percentage = Math.Clamp(progress * 100m, 0m, 100m);
+        var lines = new List<string>
+        {
+            $"**{label}** · resets <t:{resetUtc.ToUnixTimeSeconds()}:R>",
+            $"`{progressBar}` **{percentage:0}%**"
+        };
+
+        if (period.TokenLimit > 0)
+        {
+            var remainingTokens = Math.Max(0, period.TokenLimit - period.TotalTokens);
+            lines.Add($"Tokens: **{period.TotalTokens:N0} / {period.TokenLimit:N0}** · {remainingTokens:N0} left");
+        }
+        else
+        {
+            lines.Add($"Tokens: **{period.TotalTokens:N0}** · no token cap");
+        }
+
+        if (period.CostLimitUsd > 0)
+        {
+            var remainingCost = Math.Max(0m, period.CostLimitUsd - period.CostUsd);
+            lines.Add($"Cost: **{FormatUsd(period.CostUsd)} / {FormatUsd(period.CostLimitUsd)}** · {FormatUsd(remainingCost)} left");
+        }
+        else
+        {
+            lines.Add($"Cost: **{FormatUsd(period.CostUsd)}** · no cost cap");
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    private static decimal GetLimitProgress(PeriodUsageSnapshot period)
+    {
+        var tokenProgress = period.TokenLimit > 0
+            ? period.TotalTokens / (decimal)period.TokenLimit
+            : 0m;
+        var costProgress = period.CostLimitUsd > 0
+            ? period.CostUsd / period.CostLimitUsd
+            : 0m;
+        return Math.Max(tokenProgress, costProgress);
     }
 
     private static string FormatUsd(decimal value) =>
