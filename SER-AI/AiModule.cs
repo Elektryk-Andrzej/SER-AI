@@ -44,10 +44,6 @@ public class AskModal : IModal
 
 public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
 {
-    public AiModule()
-    {
-    }
-
     [SlashCommand("ask", "Open the SER assistant interface")]
     [IntegrationType(ApplicationIntegrationType.UserInstall, ApplicationIntegrationType.GuildInstall)]
     [CommandContextType(InteractionContextType.Guild, InteractionContextType.BotDm, InteractionContextType.PrivateChannel)]
@@ -103,7 +99,7 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        var question = modal.Question?.Trim() ?? string.Empty;
+        var question = modal.Question.Trim();
         if (question.Length == 0)
         {
             await RespondAsync("Question cannot be empty.", ephemeral: true);
@@ -149,7 +145,7 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
             return;
         }
 
-        if (!DiscordConversationStore.GlobalRequestGate.Wait(0))
+        if (!await DiscordConversationStore.GlobalRequestGate.WaitAsync(0))
         {
             session.Gate.Release();
             await RespondAsync("The public AI queue is currently full. Please try again in a moment.", ephemeral: true);
@@ -217,14 +213,13 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
             const int maxEmbedCount = 10;
 
             var embeds = BuildEmbedsFromContent(content, aiResponse.HasAutomaticallyVerifiedSerCode).ToList();
-            for (var i = 0; i < embeds.Count; i++)
+            foreach (var embed in embeds)
             {
-                var embed = embeds[i];
-                int embedLength = (embed.Description?.Length ?? 0) + 
-                                 embed.Fields.Sum(f => f.Name.Length + f.Value.Length) + 
-                                 (embed.Title?.Length ?? 0) + 
-                                 (embed.Footer?.Text.Length ?? 0) + 
-                                 (embed.Author?.Name.Length ?? 0);
+                int embedLength = (embed.Description?.Length ?? 0) +
+                                  embed.Fields.Sum(f => f.Name.Length + f.Value.Length) +
+                                  (embed.Title?.Length ?? 0) +
+                                  (embed.Footer?.Text.Length ?? 0) +
+                                  (embed.Author?.Name.Length ?? 0);
 
                 if (currentBatch.Count >= maxEmbedCount || (currentBatchSize + embedLength) > maxTotalEmbedSize)
                 {
@@ -336,7 +331,7 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
             var code = sbCode.ToString().TrimEnd();
             sbCode.Clear();
             var footer = currentCodeBlockIsAutomaticallyVerified
-                ? "This SER snippet is syntactically correct :white_check_mark:"
+                ? "This SER snippet is syntactically correct"
                 : null;
             currentCodeBlockIsAutomaticallyVerified = false;
 
@@ -435,7 +430,7 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
             .WithDescription(
                 $"- SER AI can make mistakes.\n" +
                 $"- Use only for simple questions.\n" +
-                $"- Running on SER version {typeof(MainPlugin).CreateInstance<MainPlugin>().Version}.")
+                $"- Running on SER version {typeof(MainPlugin).CreateInstance<MainPlugin>().Version.ToString(4)}.")
             .WithColor(new Color(250, 177, 87))
             .WithFooter("SER AI", "https://cdn.discordapp.com/avatars/1137291666445840535/00c0f57b0affaf9a0f5a1877444e098e.webp")
             .Build();

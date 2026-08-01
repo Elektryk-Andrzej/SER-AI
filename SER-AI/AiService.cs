@@ -17,22 +17,6 @@ public class AiService
     private readonly List<ChatMessage> _messages = [];
     private readonly List<AIFunction> _tools = [];
 
-    private const string VerifMsg =
-        """
-        **Verify thoroughly** if this answer is correct using this checklist:
-        - Make sure ALL code has been verified.
-        - Make sure you are NOT using `{}` brackets when defining a variable with a method:
-          ```ser
-          # good
-          $var = Method
-          # bad
-          $var = {Method}
-          ```
-        - Make sure you are not using multiple flags of the same time in a single script.
-
-        Your response will be the final answer sent to the user - be sure it's correct.
-        """;
-
     public AiService(string apiKey, string endpoint, string model = "openai/gpt-5.6-luna")
     {
         var clientOptions = new OpenAIClientOptions { Endpoint = new Uri(endpoint) };
@@ -179,7 +163,7 @@ public class AiService
             if (content.Contains("| --") || content.Contains("|--"))
             {
                 await statusUpdateCallback("Fixing formatting...");
-                _messages.Add(new ChatMessage(ChatRole.System, "DO NOT USE MARKDOWN TABLES!\n" + VerifMsg));
+                _messages.Add(new ChatMessage(ChatRole.System, "DO NOT USE MARKDOWN TABLES!"));
                 TrimHistory();
                 continue;
             }
