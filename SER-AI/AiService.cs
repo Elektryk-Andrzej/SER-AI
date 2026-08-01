@@ -12,6 +12,7 @@ namespace SER_AI;
 public class AiService
 {
     private const int MaxConversationMessages = 32;
+    private const int MaxConversationCharacters = 20_000;
     private readonly IChatClient _innerClient;
     private readonly List<ChatMessage> _messages = [];
     private readonly List<AIFunction> _tools = [];
@@ -39,9 +40,8 @@ public class AiService
         
         _innerClient = openAIClient.GetChatClient(model).AsIChatClient();
 
-        // The general model does not know the project-specific meaning or
-        // syntax of SER. Keep the complete shipped specification in the
-        // system context for every console and Discord conversation.
+        // Detailed SER knowledge is loaded through tools on demand so normal
+        // conversation turns do not repeatedly pay for the full specification.
         AddSystemMessage(SerLanguageSpecification.BuildSystemPrompt());
         
         InitializeTools();
@@ -159,9 +159,12 @@ public class AiService
             var responseHistoryStart = _messages.Count;
             var response = await scopedClient.GetResponseAsync(_messages, options);
             AddUsage(response.Usage, ref inputTokens, ref outputTokens);
-            _messages.AddRange(response.Messages);
-
             var content = ExtractContent(response);
+
+            // Tool calls and their often-large results are useful for producing
+            // this answer, but retaining them would bill the same reference data
+            // again on every later turn. Keep only the terminal answer.
+            _messages.Add(new ChatMessage(ChatRole.Assistant, content));
 
             if (content == "INVALID")
             {
@@ -295,7 +298,7 @@ public class AiService
 
     private void TrimHistory()
     {
-        while (_messages.Count > MaxConversationMessages)
+        while (_messages.Count > MaxConversationMessages || GetConversationCharacterCount() > MaxConversationCharacters)
         {
             var removableIndex = _messages.FindIndex(message => message.Role != ChatRole.System);
             if (removableIndex < 0)
@@ -304,6 +307,10 @@ public class AiService
             _messages.RemoveAt(removableIndex);
         }
     }
+
+    private int GetConversationCharacterCount() => _messages
+        .Where(message => message.Role != ChatRole.System)
+        .Sum(message => ExtractMessageText(message).Length);
 
     private static string ExtractContent(ChatResponse response)
     {
