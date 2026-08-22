@@ -185,7 +185,7 @@ public class Program
                 throw new InvalidDataException("One or more grounded knowledge smoke checks returned no sourced result.");
             }
 
-            Console.WriteLine("Knowledge smoke checks passed: SER GitBook search, deployed LabAPI search, official SCP:SL wiki search.");
+            Console.WriteLine("Knowledge smoke checks passed: generated SER documentation search, deployed LabAPI search, official SCP:SL wiki search.");
         }
     }
 

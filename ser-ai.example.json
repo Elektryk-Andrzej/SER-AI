@@ -37,10 +37,10 @@
   "AutomaticSuggestionChannelCooldownMinutes": 15,
 
   "EnableSerDocumentation": true,
-  "SerDocumentationUrl": "https://scriptedeventsreloaded.gitbook.io/docs",
+  "SerDocumentationUrl": "https://scriptedevents.github.io/ScriptedEventsReloaded/",
   "SerDocumentationCachePath": "data/ser-documentation.json",
   "SerDocumentationRefreshHours": 24,
-  "SerDocumentationMaxPages": 250,
+  "SerDocumentationMaxPages": 1000,
   "SerDocumentationVerificationTimeoutSeconds": 5,
   "SerDocumentationVerificationDelayMilliseconds": 250,
   "SerDocumentationVerificationRetryCount": 1,

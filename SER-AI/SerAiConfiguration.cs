@@ -10,6 +10,8 @@ namespace SER_AI;
 internal sealed class SerAiConfiguration
 {
     public const string DefaultFileName = "ser-ai.json";
+    public const string DefaultSerDocumentationUrl = "https://scriptedevents.github.io/ScriptedEventsReloaded/";
+    private const string RetiredGitBookDocumentationUrl = "https://scriptedeventsreloaded.gitbook.io/docs";
 
     public string DiscordToken { get; set; } = string.Empty;
     public string AiApiKey { get; set; } = string.Empty;
@@ -62,10 +64,10 @@ internal sealed class SerAiConfiguration
     public int AutomaticSuggestionChannelCooldownMinutes { get; set; } = 15;
 
     public bool EnableSerDocumentation { get; set; } = true;
-    public string SerDocumentationUrl { get; set; } = "https://scriptedeventsreloaded.gitbook.io/docs";
+    public string SerDocumentationUrl { get; set; } = DefaultSerDocumentationUrl;
     public string SerDocumentationCachePath { get; set; } = "data/ser-documentation.json";
     public int SerDocumentationRefreshHours { get; set; } = 24;
-    public int SerDocumentationMaxPages { get; set; } = 250;
+    public int SerDocumentationMaxPages { get; set; } = 1_000;
     public int SerDocumentationVerificationTimeoutSeconds { get; set; } = 5;
     public int SerDocumentationVerificationDelayMilliseconds { get; set; } = 250;
     public int SerDocumentationVerificationRetryCount { get; set; } = 1;
@@ -195,6 +197,13 @@ internal sealed class SerAiConfiguration
 
     public void ValidateKnowledgeSettings()
     {
+        if (SerDocumentationUrl.TrimEnd('/').Equals(
+                RetiredGitBookDocumentationUrl,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            SerDocumentationUrl = DefaultSerDocumentationUrl;
+        }
+
         SerDocumentationRefreshHours = Math.Clamp(SerDocumentationRefreshHours, 1, 24 * 30);
         SerDocumentationMaxPages = Math.Clamp(SerDocumentationMaxPages, 1, 2_000);
         SerDocumentationVerificationTimeoutSeconds = Math.Clamp(SerDocumentationVerificationTimeoutSeconds, 1, 60);

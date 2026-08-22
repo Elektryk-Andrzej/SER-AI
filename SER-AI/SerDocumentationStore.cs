@@ -8,7 +8,9 @@ namespace SER_AI;
 internal static partial class SerDocumentationStore
 {
     private const int MaxPageCharacters = 250_000;
+    private const int MaxFullCorpusCharacters = 2_000_000;
     private const int MaxResultCharacters = 12_000;
+    private const int CurrentCacheSchemaVersion = 4;
     private static readonly object StateSync = new();
     private static readonly SemaphoreSlim RefreshGate = new(1, 1);
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
@@ -40,9 +42,9 @@ internal static partial class SerDocumentationStore
     public static async Task<string> PullTutorialAsync(string titleSlugOrUrl)
     {
         if (!SerAiConfiguration.Current.EnableSerDocumentation)
-            return "SER GitBook knowledge is disabled by configuration.";
+            return "Official SER documentation knowledge is disabled by configuration.";
         if (string.IsNullOrWhiteSpace(titleSlugOrUrl))
-            return "A tutorial title, slug, or official SER GitBook URL is required.";
+            return "A documentation title, slug, or official SER documentation URL is required.";
 
         EnsureCacheLoaded();
         await RefreshGate.WaitAsync();
@@ -53,7 +55,7 @@ internal static partial class SerDocumentationStore
             using var httpClient = CreateHttpClient(configuration);
             var link = await ResolveTutorialLinkAsync(httpClient, baseUri, titleSlugOrUrl.Trim(), configuration);
             if (link is null)
-                return $"No official SER tutorial matched '{titleSlugOrUrl}'. Use a title, slug, or URL from the configured GitBook.";
+                return $"No official SER documentation page matched '{titleSlugOrUrl}'. Use a title, slug, or URL from the configured documentation index.";
 
             var markdown = await httpClient.GetStringAsync(link.MarkdownUrl);
             var page = new SerDocumentationPage
@@ -69,11 +71,12 @@ internal static partial class SerDocumentationStore
             {
                 updated = _cache ?? new SerDocumentationCache
                 {
-                    SchemaVersion = 3,
-                    SourceUrl = new Uri(baseUri, "llms.txt").ToString(),
+                    SchemaVersion = CurrentCacheSchemaVersion,
+                    // A one-page pull is not a complete corpus refresh. Keep its
+                    // source distinct so EnsureFreshAsync still fetches llms.txt.
+                    SourceUrl = page.Url,
                     FetchedUtc = DateTimeOffset.UtcNow
                 };
-                updated.SchemaVersion = 3;
                 updated.Pages.RemoveAll(candidate =>
                     candidate.Url.Equals(page.Url, StringComparison.OrdinalIgnoreCase));
                 updated.Pages.Add(page);
@@ -98,25 +101,25 @@ internal static partial class SerDocumentationStore
     public static string GetStatus()
     {
         if (!SerAiConfiguration.Current.EnableSerDocumentation)
-            return "SER GitBook: disabled";
+            return "Official SER documentation: disabled";
         EnsureCacheLoaded();
         var cache = GetCacheSnapshot();
         return cache is null
-            ? $"SER GitBook: no cache ({SerAiConfiguration.Current.ResolveSerDocumentationCachePath()})"
-            : $"SER GitBook: {cache.Pages.Count} pages, fetched {cache.FetchedUtc:O} ({SerAiConfiguration.Current.ResolveSerDocumentationCachePath()})";
+            ? $"Official SER documentation: no cache ({SerAiConfiguration.Current.ResolveSerDocumentationCachePath()})"
+            : $"Official SER documentation: {cache.Pages.Count} pages, fetched {cache.FetchedUtc:O} ({SerAiConfiguration.Current.ResolveSerDocumentationCachePath()})";
     }
 
     public static async Task<string> SearchAsync(string query)
     {
         if (!SerAiConfiguration.Current.EnableSerDocumentation)
-            return "SER GitBook knowledge is disabled by configuration.";
+            return "Official SER documentation knowledge is disabled by configuration.";
         if (string.IsNullOrWhiteSpace(query))
             return "A non-empty SER documentation search query is required.";
 
         await EnsureFreshAsync();
         var cache = GetCacheSnapshot();
         if (cache is null || cache.Pages.Count == 0)
-            return "The SER GitBook cache is unavailable. Use current serhelp output as the authoritative fallback.";
+            return "The official SER documentation cache is unavailable. Use current serhelp output as the authoritative fallback.";
 
         var terms = Tokenize(query);
         var results = cache.Pages
@@ -129,10 +132,10 @@ internal static partial class SerDocumentationStore
             .ToList();
 
         if (results.Count == 0)
-            return $"No SER GitBook section matched '{query}'. Try a method name, concept, or implementation goal.";
+            return $"No official SER documentation section matched '{query}'. Try a method name, concept, or implementation goal.";
 
         var output = new StringBuilder();
-        output.AppendLine("SER GitBook tutorial search results (teaching guidance; current serhelp and ScriptVerification override conflicting syntax):");
+        output.AppendLine("Official generated SER documentation search results (current serhelp and ScriptVerification override conflicting syntax):");
         output.AppendLine($"Cache updated: {cache.FetchedUtc:O}");
         foreach (var result in results)
         {
@@ -150,31 +153,34 @@ internal static partial class SerDocumentationStore
     public static async Task<string> GetPageAsync(string titleOrUrl)
     {
         if (!SerAiConfiguration.Current.EnableSerDocumentation)
-            return "SER GitBook knowledge is disabled by configuration.";
+            return "Official SER documentation knowledge is disabled by configuration.";
         if (string.IsNullOrWhiteSpace(titleOrUrl))
             return "A page title, slug, or URL is required.";
 
         await EnsureFreshAsync();
         var cache = GetCacheSnapshot();
         if (cache is null)
-            return "The SER GitBook cache is unavailable.";
+            return "The official SER documentation cache is unavailable.";
 
         var needle = titleOrUrl.Trim();
+        var normalizedNeedle = NormalizePageKey(needle);
         var page = cache.Pages
             .OrderByDescending(candidate =>
                 candidate.Url.Equals(needle, StringComparison.OrdinalIgnoreCase) ? 100 :
                 candidate.Title.Equals(needle, StringComparison.OrdinalIgnoreCase) ? 90 :
+                NormalizePageKey(candidate.Url).Equals(normalizedNeedle, StringComparison.OrdinalIgnoreCase) ? 80 :
                 candidate.Url.Contains(needle, StringComparison.OrdinalIgnoreCase) ? 50 :
                 candidate.Title.Contains(needle, StringComparison.OrdinalIgnoreCase) ? 40 : 0)
             .FirstOrDefault(candidate =>
                 candidate.Url.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                NormalizePageKey(candidate.Url).Equals(normalizedNeedle, StringComparison.OrdinalIgnoreCase) ||
                 candidate.Title.Contains(needle, StringComparison.OrdinalIgnoreCase));
 
         if (page is null)
-            return $"No cached SER GitBook page matched '{titleOrUrl}'. Use serdocs_search to discover a page first.";
+            return $"No cached official SER documentation page matched '{titleOrUrl}'. Use serdocs_search to discover a page first.";
 
         return TrimToLength(
-            $"SER GitBook page (tutorial guidance; current serhelp remains authoritative):\nTitle: {page.Title}\nSource: {page.Url}\n{FormatVerificationSummary(page.Verifications)}\n\n{page.Markdown}",
+            $"Official generated SER documentation page (current serhelp remains authoritative for the deployed version):\nTitle: {page.Title}\nSource: {page.Url}\n{FormatVerificationSummary(page.Verifications)}\n\n{page.Markdown}",
             MaxResultCharacters);
     }
 
@@ -183,8 +189,7 @@ internal static partial class SerDocumentationStore
         EnsureCacheLoaded();
         var configuration = SerAiConfiguration.Current;
         var current = GetCacheSnapshot();
-        if (!force && current?.SchemaVersion >= 3 && DateTimeOffset.UtcNow - current.FetchedUtc <
-            TimeSpan.FromHours(configuration.SerDocumentationRefreshHours))
+        if (!force && IsCurrentCacheFresh(current, configuration))
         {
             return;
         }
@@ -193,8 +198,7 @@ internal static partial class SerDocumentationStore
         try
         {
             current = GetCacheSnapshot();
-            if (!force && current?.SchemaVersion >= 3 && DateTimeOffset.UtcNow - current.FetchedUtc <
-                TimeSpan.FromHours(configuration.SerDocumentationRefreshHours))
+            if (!force && IsCurrentCacheFresh(current, configuration))
             {
                 return;
             }
@@ -236,30 +240,22 @@ internal static partial class SerDocumentationStore
             {
                 Title = "ScriptedEventsReloaded documentation",
                 Url = configuration.SerDocumentationUrl,
-                Markdown = TrimToLength(full, MaxPageCharacters)
+                Markdown = TrimToLength(full, MaxFullCorpusCharacters)
             };
             await VerifyPageExamplesAsync(fullPage, GetPreviousVerifications());
             return new SerDocumentationCache
             {
-                SchemaVersion = 3,
+                SchemaVersion = CurrentCacheSchemaVersion,
                 SourceUrl = new Uri(baseUri, "llms-full.txt").ToString(),
                 FetchedUtc = DateTimeOffset.UtcNow,
                 Pages = [fullPage]
             };
         }
 
-        var discovered = MarkdownLinkRegex().Matches(index)
-            .Select(match => new
-            {
-                Title = match.Groups["title"].Value.Trim(),
-                RawUrl = match.Groups["url"].Value.Trim()
-            })
-            .Select(link => TryCreateDocumentationUri(baseUri, link.Title, link.RawUrl))
-            .Where(static link => link is not null)
-            .Select(static link => link!)
-            .DistinctBy(static link => link.MarkdownUrl, StringComparer.OrdinalIgnoreCase)
-            .Take(configuration.SerDocumentationMaxPages)
-            .ToList();
+        var discovered = DiscoverDocumentationLinks(
+            baseUri,
+            index,
+            configuration.SerDocumentationMaxPages);
 
         if (discovered.Count == 0)
         {
@@ -272,7 +268,7 @@ internal static partial class SerDocumentationStore
             await VerifyPageExamplesAsync(fallbackPage, GetPreviousVerifications());
             return new SerDocumentationCache
             {
-                SchemaVersion = 3,
+                SchemaVersion = CurrentCacheSchemaVersion,
                 SourceUrl = new Uri(baseUri, "llms.txt").ToString(),
                 FetchedUtc = DateTimeOffset.UtcNow,
                 Pages = [fallbackPage]
@@ -310,14 +306,44 @@ internal static partial class SerDocumentationStore
             await VerifyPageExamplesAsync(page, previousVerifications);
         return new SerDocumentationCache
         {
-            SchemaVersion = 3,
+            SchemaVersion = CurrentCacheSchemaVersion,
             SourceUrl = new Uri(baseUri, "llms.txt").ToString(),
             FetchedUtc = DateTimeOffset.UtcNow,
             Pages = pages
         };
     }
 
-    private static DiscoveredLink? TryCreateDocumentationUri(Uri baseUri, string title, string rawUrl)
+    internal static List<DiscoveredLink> DiscoverDocumentationLinks(Uri baseUri, string index, int maximumPages) =>
+        MarkdownLinkRegex().Matches(index)
+            .Select(match => new
+            {
+                Title = match.Groups["title"].Value.Trim(),
+                RawUrl = match.Groups["url"].Value.Trim()
+            })
+            .Where(link => link.RawUrl.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+            .Select(link => TryCreateDocumentationUri(baseUri, link.Title, link.RawUrl))
+            .Where(static link => link is not null)
+            .Select(static link => link!)
+            .DistinctBy(static link => link.MarkdownUrl, StringComparer.OrdinalIgnoreCase)
+            .Take(Math.Max(0, maximumPages))
+            .ToList();
+
+    private static bool IsCurrentCacheFresh(
+        SerDocumentationCache? cache,
+        SerAiConfiguration configuration)
+    {
+        if (cache is null || cache.SchemaVersion < CurrentCacheSchemaVersion)
+            return false;
+
+        var expectedSource = new Uri(
+            new Uri(configuration.SerDocumentationUrl.TrimEnd('/') + "/"),
+            "llms.txt").ToString();
+        return cache.SourceUrl.Equals(expectedSource, StringComparison.OrdinalIgnoreCase) &&
+               DateTimeOffset.UtcNow - cache.FetchedUtc <
+               TimeSpan.FromHours(configuration.SerDocumentationRefreshHours);
+    }
+
+    internal static DiscoveredLink? TryCreateDocumentationUri(Uri baseUri, string title, string rawUrl)
     {
         if (!Uri.TryCreate(baseUri, rawUrl, out var absolute) ||
             !absolute.Host.Equals(baseUri.Host, StringComparison.OrdinalIgnoreCase) ||
@@ -326,15 +352,11 @@ internal static partial class SerDocumentationStore
             return null;
         }
 
-        var path = absolute.AbsolutePath.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
-            ? absolute.AbsolutePath
-            : absolute.AbsolutePath.TrimEnd('/') + ".md";
-        var markdownUrl = new UriBuilder(absolute) { Path = path, Fragment = string.Empty }.Uri.ToString();
-        var canonicalPath = absolute.AbsolutePath.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
-            ? absolute.AbsolutePath[..^3]
-            : absolute.AbsolutePath;
-        var canonicalUrl = new UriBuilder(absolute) { Path = canonicalPath, Fragment = string.Empty }.Uri.ToString();
-        return new DiscoveredLink(title, markdownUrl, canonicalUrl);
+        if (!absolute.AbsolutePath.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var markdownUrl = new UriBuilder(absolute) { Fragment = string.Empty }.Uri.ToString();
+        return new DiscoveredLink(title, markdownUrl, markdownUrl);
     }
 
     private static async Task<DiscoveredLink?> ResolveTutorialLinkAsync(
@@ -343,8 +365,16 @@ internal static partial class SerDocumentationStore
         string titleSlugOrUrl,
         SerAiConfiguration configuration)
     {
-        if (Uri.TryCreate(titleSlugOrUrl, UriKind.Absolute, out _))
-            return TryCreateDocumentationUri(baseUri, string.Empty, titleSlugOrUrl);
+        if (Uri.TryCreate(titleSlugOrUrl, UriKind.Absolute, out var requestedUri))
+        {
+            var direct = TryCreateDocumentationUri(baseUri, string.Empty, titleSlugOrUrl);
+            if (direct is not null)
+                return direct;
+
+            var mapped = TryMapPublishedRouteToMarkdown(baseUri, requestedUri);
+            if (mapped is not null)
+                return mapped;
+        }
 
         var index = await httpClient.GetStringAsync(new Uri(baseUri, "llms.txt"));
         var links = MarkdownLinkRegex().Matches(index)
@@ -370,9 +400,61 @@ internal static partial class SerDocumentationStore
             .Select(candidate => candidate.Link)
             .FirstOrDefault();
 
-        // A slug need not be present in a truncated llms.txt index. It is still safe
-        // to resolve directly because TryCreateDocumentationUri enforces the host/path.
-        return match ?? TryCreateDocumentationUri(baseUri, string.Empty, titleSlugOrUrl.Trim('/'));
+        if (match is not null)
+            return match;
+
+        var relativeRoute = titleSlugOrUrl.Trim('/');
+        var markdownPath = relativeRoute.StartsWith("llms/", StringComparison.OrdinalIgnoreCase)
+            ? relativeRoute
+            : $"llms/{relativeRoute}";
+        if (!markdownPath.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+            markdownPath += ".md";
+        return TryCreateDocumentationUri(baseUri, string.Empty, markdownPath);
+    }
+
+    internal static DiscoveredLink? TryMapPublishedRouteToMarkdown(Uri baseUri, Uri requestedUri)
+    {
+        if (!requestedUri.Host.Equals(baseUri.Host, StringComparison.OrdinalIgnoreCase) ||
+            !requestedUri.AbsolutePath.StartsWith(baseUri.AbsolutePath, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var route = requestedUri.AbsolutePath[baseUri.AbsolutePath.Length..].Trim('/');
+        var markdownPath = route.Length == 0
+            ? "llms/README.md"
+            : route.Equals("examples", StringComparison.OrdinalIgnoreCase)
+                ? "llms/examples/index.md"
+                : $"llms/{route}.md";
+        return TryCreateDocumentationUri(baseUri, string.Empty, markdownPath);
+    }
+
+    private static string NormalizePageKey(string value)
+    {
+        var path = value;
+        if (Uri.TryCreate(value, UriKind.Absolute, out var uri))
+        {
+            path = uri.AbsolutePath;
+            var configuredBase = new Uri(SerAiConfiguration.Current.SerDocumentationUrl.TrimEnd('/') + "/");
+            if (uri.Host.Equals(configuredBase.Host, StringComparison.OrdinalIgnoreCase) &&
+                path.StartsWith(configuredBase.AbsolutePath, StringComparison.OrdinalIgnoreCase))
+            {
+                path = path[configuredBase.AbsolutePath.Length..];
+            }
+        }
+        path = path.Replace('\\', '/').Trim('/');
+        var llmsIndex = path.IndexOf("/llms/", StringComparison.OrdinalIgnoreCase);
+        if (llmsIndex >= 0)
+            path = path[(llmsIndex + "/llms/".Length)..];
+        else if (path.StartsWith("llms/", StringComparison.OrdinalIgnoreCase))
+            path = path["llms/".Length..];
+        if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+            path = path[..^3];
+        if (path.Equals("README", StringComparison.OrdinalIgnoreCase))
+            return string.Empty;
+        if (path.Equals("examples/index", StringComparison.OrdinalIgnoreCase))
+            return "examples";
+        return path.Trim('/');
     }
 
     private static HttpClient CreateHttpClient(SerAiConfiguration configuration)
@@ -564,7 +646,7 @@ internal static partial class SerDocumentationStore
     [GeneratedRegex(@"```ser\s*\r?\n(?<code>.*?)```", RegexOptions.Compiled | RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex SerCodeBlockRegex();
 
-    private sealed record DiscoveredLink(string Title, string MarkdownUrl, string CanonicalUrl);
+    internal sealed record DiscoveredLink(string Title, string MarkdownUrl, string CanonicalUrl);
     private sealed record DocumentationSection(
         string PageTitle,
         string Heading,

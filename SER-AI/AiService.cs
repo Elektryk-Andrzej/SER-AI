@@ -92,13 +92,13 @@ public class AiService
             ([Description("A SER concept, implementation goal, method, variable, or tutorial topic to search for.")] string query) =>
                 RunToolAsync("serdocs_search", query, () => SerDocumentationStore.SearchAsync(query)),
             "serdocs_search",
-            "Search the official ScriptedEventsReloaded GitBook tutorials. Use this for teaching flow and practical patterns, then confirm current syntax with serhelp and ScriptVerification."));
+            "Search the official generated ScriptedEventsReloaded documentation. Use this for teaching flow and practical patterns, then confirm deployed syntax with serhelp and ScriptVerification."));
 
         _tools.Add(AIFunctionFactory.Create(
             ([Description("A page title, slug, or URL returned by serdocs_search.")] string page) =>
                 RunToolAsync("serdocs_page", page, () => SerDocumentationStore.GetPageAsync(page)),
             "serdocs_page",
-            "Retrieve one official ScriptedEventsReloaded GitBook page. Tutorial examples are guidance and must be checked against current serhelp output."));
+            "Retrieve one official generated ScriptedEventsReloaded documentation page. Generated reference is current upstream guidance; deployed serhelp remains authoritative for the installed version."));
 
         _tools.Add(AIFunctionFactory.Create(
             ([Description("A LabAPI wrapper, event, type, member, or natural-language API concept.")] string query) =>

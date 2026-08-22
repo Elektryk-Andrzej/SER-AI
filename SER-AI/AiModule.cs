@@ -619,7 +619,7 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
         await RespondAsync($"```text\n{status}\n```", ephemeral: true);
     }
 
-    [SlashCommand("ser-knowledge-refresh", "Refresh the official SER GitBook cache (owner only)")]
+    [SlashCommand("ser-knowledge-refresh", "Refresh the official generated SER documentation cache (owner only)")]
     [IntegrationType(ApplicationIntegrationType.UserInstall, ApplicationIntegrationType.GuildInstall)]
     [CommandContextType(InteractionContextType.Guild, InteractionContextType.BotDm, InteractionContextType.PrivateChannel)]
     [UsedImplicitly]
@@ -645,12 +645,12 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
         }
     }
 
-    [SlashCommand("ser-tutorial-pull", "Pull one SER GitBook tutorial into the local cache (owner only)")]
+    [SlashCommand("ser-tutorial-pull", "Pull one official SER documentation page into the local cache (owner only)")]
     [IntegrationType(ApplicationIntegrationType.UserInstall, ApplicationIntegrationType.GuildInstall)]
     [CommandContextType(InteractionContextType.Guild, InteractionContextType.BotDm, InteractionContextType.PrivateChannel)]
     [UsedImplicitly]
     public async Task PullTutorial(
-        [Summary(description: "Tutorial title, slug, or official GitBook URL")]
+        [Summary(description: "Documentation title, slug, or official SER documentation URL")]
         string tutorial)
     {
         if (!SerAiConfiguration.Current.IsOwner(Context.User.Id))
