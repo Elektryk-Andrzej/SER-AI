@@ -48,6 +48,10 @@
     </ItemGroup>
 
     <ItemGroup>
+      <InternalsVisibleTo Include="SER-AI.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
 
         <None Include="SER language specification.md"
               CopyToOutputDirectory="PreserveNewest"

@@ -5,6 +5,10 @@
   "AiModel": "openai/gpt-5.6-luna",
   "AiInputPricePerMillionTokensUsd": 0.50,
   "AiOutputPricePerMillionTokensUsd": 3.00,
+  "EnableFreeSpecialists": true,
+  "FreeSpecialistModel": "openrouter/free",
+  "FreeSpecialistMaxCallsPerRequest": 2,
+  "FreeSpecialistTimeoutSeconds": 20,
 
   "DailyTokenLimit": 100000,
   "DailyCostLimitUsd": 1.00,

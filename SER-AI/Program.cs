@@ -135,6 +135,13 @@ public class Program
             $"usageFile={SerAiConfiguration.Current.ResolveUsageFilePath()}");
         BotLog.Info(
             "Startup",
+            $"Free specialists: enabled={SerAiConfiguration.Current.EnableFreeSpecialists}, " +
+            $"model={SerAiConfiguration.Current.FreeSpecialistModel}, " +
+            $"maxCallsPerRequest={SerAiConfiguration.Current.FreeSpecialistMaxCallsPerRequest}, " +
+            $"timeout={SerAiConfiguration.Current.FreeSpecialistTimeoutSeconds}s, " +
+            "usageAccounting=excluded, failurePolicy=continue-without-specialist");
+        BotLog.Info(
+            "Startup",
             $"Knowledge: serDocs={SerAiConfiguration.Current.EnableSerDocumentation} " +
             $"({SerAiConfiguration.Current.SerDocumentationUrl}), " +
             $"labApi={SerAiConfiguration.Current.EnableLabApiKnowledge}, " +

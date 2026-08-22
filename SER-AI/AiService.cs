@@ -14,6 +14,8 @@ public class AiService
     private const int MaxConversationMessages = 32;
     private const int MaxConversationCharacters = 20_000;
     private readonly IChatClient _innerClient;
+    private readonly FreeSpecialistService? _freeSpecialists;
+    private readonly FreeSpecialistCallBudget _freeSpecialistCallBudget = new();
     private readonly List<ChatMessage> _messages = [];
     private readonly List<AIFunction> _tools = [];
 
@@ -23,6 +25,15 @@ public class AiService
         var openAIClient = new OpenAIClient(new ApiKeyCredential(apiKey), clientOptions);
         
         _innerClient = openAIClient.GetChatClient(model).AsIChatClient();
+        var configuration = SerAiConfiguration.Current;
+        if (configuration.EnableFreeSpecialists)
+        {
+            _freeSpecialists = new FreeSpecialistService(
+                apiKey,
+                endpoint,
+                configuration.FreeSpecialistModel,
+                configuration);
+        }
 
         // Detailed SER knowledge is loaded through tools on demand so normal
         // conversation turns do not repeatedly pay for the full specification.
@@ -113,11 +124,49 @@ public class AiService
             "ScriptVerification", 
             "Verify if a script is valid."
         ));
+
+        if (_freeSpecialists is not null)
+            InitializeFreeSpecialistTools();
+    }
+
+    private void InitializeFreeSpecialistTools()
+    {
+        _tools.Add(AIFunctionFactory.Create(
+            ([Description("A focused ambiguous or synthesis-heavy SER catalog discovery task. Include relevant identifiers or desired behavior, not the full conversation.")] string task) =>
+                RunFreeSpecialistAsync("free_ser_catalog_specialist", FreeSpecialistKind.SerCatalog, task),
+            "free_ser_catalog_specialist",
+            "Optional free advisory scout that highlights likely SER methods, events, keywords, enums, properties, variables, and flags. Use only when catalog discovery is genuinely ambiguous; use serhelp directly for exact known lookups."));
+
+        _tools.Add(AIFunctionFactory.Create(
+            ([Description("A focused SER implementation goal whose tutorial flow or pattern needs synthesis.")] string task) =>
+                RunFreeSpecialistAsync("free_ser_tutorial_specialist", FreeSpecialistKind.SerTutorial, task),
+            "free_ser_tutorial_specialist",
+            "Optional free advisory scout for synthesizing official SER tutorial patterns and implementation order. Do not call for simple facts or exact syntax; confirm suggestions with current serhelp and ScriptVerification."));
+
+        _tools.Add(AIFunctionFactory.Create(
+            ([Description("A focused cross-domain question about deployed LabAPI types, members, signatures, or SER integration.")] string task) =>
+                RunFreeSpecialistAsync("free_labapi_specialist", FreeSpecialistKind.LabApi, task),
+            "free_labapi_specialist",
+            "Optional free advisory scout for ambiguous or cross-domain LabAPI analysis. Use labapi_search/labapi_type directly when the exact type or member is already known."));
+
+        _tools.Add(AIFunctionFactory.Create(
+            ([Description("A focused SCP:SL gameplay-mechanics question relevant to solving the user's SER issue.")] string task) =>
+                RunFreeSpecialistAsync("free_scpsl_specialist", FreeSpecialistKind.ScpSl, task),
+            "free_scpsl_specialist",
+            "Optional free advisory scout for synthesis-heavy SCP:SL roles, items, effects, locations, and mechanics. Do not call for unrelated conversation or a simple known wiki lookup."));
+
+        _tools.Add(AIFunctionFactory.Create(
+            ([Description("A focused debugging task containing only the relevant SER code, exact error text, observed behavior, and expected behavior.")] string task) =>
+                RunFreeSpecialistAsync("free_ser_debugging_specialist", FreeSpecialistKind.Debugging, task),
+            "free_ser_debugging_specialist",
+            "Optional free second-opinion scout for difficult SER debugging or code review. Do not call for routine code generation, and verify every suggestion with authoritative tools."));
     }
 
     public async Task<AiResponse> ProcessMessageAsync(string userMessage, Func<string, Task> statusUpdateCallback)
     {
         BotLog.Info("AI.Request", userMessage);
+        _freeSpecialistCallBudget.Reset(
+            _freeSpecialists is null ? 0 : SerAiConfiguration.Current.FreeSpecialistMaxCallsPerRequest);
         var originalUserMessage = new ChatMessage(ChatRole.User, userMessage);
         _messages.Add(originalUserMessage);
 
@@ -280,6 +329,23 @@ public class AiService
         }
     }
 
+    private Task<string> RunFreeSpecialistAsync(string toolName, FreeSpecialistKind kind, string task)
+    {
+        if (_freeSpecialists is null)
+            return Task.FromResult("Free specialists are disabled. Continue with authoritative tools.");
+
+        if (!_freeSpecialistCallBudget.TryConsume())
+        {
+            BotLog.Warning(
+                "AI.FreeSpecialist.Limit",
+                $"tool={toolName} maxCalls={SerAiConfiguration.Current.FreeSpecialistMaxCallsPerRequest}");
+            return Task.FromResult(
+                "The free-specialist limit for this user turn has been reached. Continue with the specialist briefings already returned and the authoritative tools.");
+        }
+
+        return RunToolAsync(toolName, task, () => _freeSpecialists.ConsultAsync(kind, task));
+    }
+
     private void TrimHistory()
     {
         while (_messages.Count > MaxConversationMessages || GetConversationCharacterCount() > MaxConversationCharacters)
@@ -352,6 +418,11 @@ public class AiService
         "serdocs_search" or "serdocs_page" => "Looking up SER tutorial context...",
         "labapi_search" or "labapi_type" => "Checking deployed LabAPI details...",
         "scpsl_wiki_search" => "Looking up SCP:SL game mechanics...",
+        "free_ser_catalog_specialist" => "Asking the free SER catalog scout...",
+        "free_ser_tutorial_specialist" => "Asking the free SER tutorial scout...",
+        "free_labapi_specialist" => "Asking the free LabAPI scout...",
+        "free_scpsl_specialist" => "Asking the free SCP:SL scout...",
+        "free_ser_debugging_specialist" => "Asking the free debugging scout...",
         _ when toolName.StartsWith("serhelp", StringComparison.Ordinal) => "Looking up current SER help...",
         _ => "Checking supporting information..."
     };

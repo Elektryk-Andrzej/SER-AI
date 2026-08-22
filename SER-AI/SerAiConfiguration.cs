@@ -15,6 +15,10 @@ internal sealed class SerAiConfiguration
     public string AiApiKey { get; set; } = string.Empty;
     public string AiEndpoint { get; set; } = "https://openrouter.ai/api/v1";
     public string AiModel { get; set; } = "openai/gpt-5.6-luna";
+    public bool EnableFreeSpecialists { get; set; } = true;
+    public string FreeSpecialistModel { get; set; } = "openrouter/free";
+    public int FreeSpecialistMaxCallsPerRequest { get; set; } = 2;
+    public int FreeSpecialistTimeoutSeconds { get; set; } = 20;
 
     /// <summary>Provider prices used to estimate spend from reported token usage.</summary>
     public decimal AiInputPricePerMillionTokensUsd { get; set; } = 0.50m;
@@ -155,12 +159,18 @@ internal sealed class SerAiConfiguration
         if (string.IsNullOrWhiteSpace(AiModel))
             throw new InvalidOperationException($"AiModel in {SourcePath} cannot be empty.");
 
+        FreeSpecialistModel = FreeSpecialistModel.Trim();
+        if (EnableFreeSpecialists && string.IsNullOrWhiteSpace(FreeSpecialistModel))
+            throw new InvalidOperationException($"FreeSpecialistModel in {SourcePath} cannot be empty when free specialists are enabled.");
+
         // Discord modal input is capped at 3000 characters in this release.
         MaxQuestionCharacters = Math.Clamp(MaxQuestionCharacters, 100, 3000);
         MaxResponseCharacters = Math.Clamp(MaxResponseCharacters, 1000, 50000);
         MaxConversationTurns = Math.Clamp(MaxConversationTurns, 1, 50);
         SessionLifetimeMinutes = Math.Clamp(SessionLifetimeMinutes, 1, 1440);
         RequestCooldownSeconds = Math.Clamp(RequestCooldownSeconds, 0, 3600);
+        FreeSpecialistMaxCallsPerRequest = Math.Clamp(FreeSpecialistMaxCallsPerRequest, 1, 5);
+        FreeSpecialistTimeoutSeconds = Math.Clamp(FreeSpecialistTimeoutSeconds, 5, 120);
         DailyTokenLimit = Math.Clamp(DailyTokenLimit, 0, 1_000_000_000_000);
         DailyCostLimitUsd = Math.Clamp(DailyCostLimitUsd, 0m, 1_000_000m);
         AiInputPricePerMillionTokensUsd = Math.Clamp(AiInputPricePerMillionTokensUsd, 0m, 1_000_000m);

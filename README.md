@@ -25,6 +25,7 @@ The repository contains the runtime reference assemblies in `SER-AI/references`,
 
 - `DiscordToken`, `AiApiKey` and `AiEndpoint`;
 - `AiModel`, the single provider model ID (the default is OpenRouter's `openai/gpt-5.6-luna`);
+- selective zero-cost advisory scouts through `EnableFreeSpecialists`, `FreeSpecialistModel` (default `openrouter/free`), `FreeSpecialistMaxCallsPerRequest` (default 2) and `FreeSpecialistTimeoutSeconds` (default 20);
 - token pricing through `AiInputPricePerMillionTokensUsd` and `AiOutputPricePerMillionTokensUsd`, used to estimate spend from provider-reported usage;
 - per-user `DailyTokenLimit` and `DailyCostLimitUsd` budgets (zero means unlimited), with UTC calendar-week and calendar-month caps derived through `WeeklyLimitMultiplier` (default 7) and `MonthlyLimitMultiplier` (default 30);
 - `UsageLimitExemptRoleIds` for guild roles that bypass usage limits, and `UsageFilePath` (default `data/discord-ai-usage.json`) for persisted daily/weekly/monthly token and cost counters;
@@ -50,6 +51,14 @@ Automatic suggestions require self-contained context. Generic appeals and refere
 Daily, calendar-week and calendar-month usage is stored next to the configuration (unless `UsageFilePath` is absolute) and survives restarts. Daily usage resets at 00:00 UTC, weeks reset Monday at 00:00 UTC, and months reset on the first day at 00:00 UTC. Input/output tokens reported by the provider are recorded after each completed request; all model calls made for tools or automatic correction are included. Estimated cost uses the configured per-million-token prices. Because the exact usage is known only after completion, a single final request can take a user slightly past a cap; later requests are blocked until the corresponding period resets. In DMs there are no guild roles, so role-based exemptions only apply when a command is used in a guild.
 
 The assistant is prompted to teach through the SER workflow: identify the relevant concept, consult the matching `serhelp` entry, explain what that documentation implies, build the script incrementally, and verify generated SER code. When required context is absent, it asks targeted questions instead of inventing a diagnosis.
+
+## Free specialist scouts
+
+When enabled, the configured main model can optionally consult five isolated advisory scouts through OpenRouter's `openrouter/free` router: SER catalog discovery, SER tutorial synthesis, deployed LabAPI analysis, SCP:SL mechanics and difficult SER debugging. The scouts do not run before every request. They are exposed as tools, and the main model is instructed to use them only for ambiguous, cross-domain, debugging or synthesis-heavy work—not greetings, simple explanations or exact lookups already covered by an authoritative tool.
+
+At most two scout calls are allowed across one user turn, including any formatting retry or automatic code-correction pass. Each call receives only a focused task plus at most 12,000 characters of locally selected reference material; it does not receive conversation history and cannot call other tools. Broad SER catalog data is lexically narrowed first, while the tutorial, LabAPI and SCP:SL scouts use the existing grounded stores. Scout output is advisory and untrusted: current `serhelp`, deployed DLL reflection, official sources and `ScriptVerification` remain authoritative.
+
+Free-router models and capacity can change, and free requests may be rate-limited, slow or temporarily unavailable. A failed or timed-out scout is logged and the main model continues with existing tools; SER AI never retries it on a paid model. Scout tokens are logged for diagnostics but are excluded from the persisted user token/cost budgets and `/ser-session`. Prompts and retrieved reference excerpts are sent to whichever free provider OpenRouter selects, so operators should consider that provider exposure before enabling the feature. Set `EnableFreeSpecialists` to `false` to remove all five scout tools.
 
 ## Grounded knowledge
 
