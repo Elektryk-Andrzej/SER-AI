@@ -430,7 +430,7 @@ public sealed class AiModule : InteractionModuleBase<SocketInteractionContext>
             .WithDescription(
                 $"- SER AI can make mistakes.\n" +
                 $"- Use only for simple questions.\n" +
-                $"- Running on SER version {typeof(MainPlugin).CreateInstance<MainPlugin>().Version.ToString(4)}.")
+                $"- Running on SER version {typeof(MainPlugin).CreateInstance<MainPlugin>().Version.ToString(3)}.")
             .WithColor(new Color(250, 177, 87))
             .WithFooter("SER AI", "https://cdn.discordapp.com/avatars/1137291666445840535/00c0f57b0affaf9a0f5a1877444e098e.webp")
             .Build();
