@@ -1,0 +1,15 @@
+[Unit]
+Description=SER AI Discord bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=andrzej
+WorkingDirectory=/home/andrzej/ser-ai
+ExecStart=/home/andrzej/ser-ai/SER-AI --config /home/andrzej/ser-ai/ser-ai.json discord
+Restart=always
+RestartSec=10
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

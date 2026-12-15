@@ -790,7 +790,11 @@ public static class DocumentationTools
         var sections = new List<string>(CRoleMethods.Length);
         foreach (var method in CRoleMethods)
         {
-            DocsProvider.GetGeneralOutput(new ArraySegment<string>([method]), out var response);
+            DocsProvider.GetGeneralOutput(
+                new ArraySegment<string>([method]), 
+                new SerAiSender(),
+                out var response
+            );
             sections.Add(response);
         }
 

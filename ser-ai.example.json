@@ -1,6 +1,10 @@
 {
   "DiscordToken": "PUT_DISCORD_BOT_TOKEN_HERE",
   "AiApiKey": "PUT_AI_API_KEY_HERE",
+  "JevApiKey": "",
+  "JevModel": "jev-latest",
+  "JevBatchSize": 32,
+  "JevTimeoutSeconds": 12,
   "AiEndpoint": "https://openrouter.ai/api/v1",
   "AiModel": "openai/gpt-5.6-luna",
   "AiInputPricePerMillionTokensUsd": 0.50,

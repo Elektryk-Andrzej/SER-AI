@@ -7,8 +7,11 @@ data/
 *.log
 SER-AI.tar
 
-# Build output and local IDE files
+# Build output, game references, and local IDE files
 **/bin/
 **/obj/
+SER-AI/references/
+publish/
+artifacts/
 .idea/
 *.DotSettings.user

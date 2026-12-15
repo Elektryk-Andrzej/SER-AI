@@ -15,6 +15,10 @@ internal sealed class SerAiConfiguration
 
     public string DiscordToken { get; set; } = string.Empty;
     public string AiApiKey { get; set; } = string.Empty;
+    public string JevApiKey { get; set; } = string.Empty;
+    public string JevModel { get; set; } = "jev-latest";
+    public int JevBatchSize { get; set; } = 32;
+    public int JevTimeoutSeconds { get; set; } = 12;
     public string AiEndpoint { get; set; } = "https://openrouter.ai/api/v1";
     public string AiModel { get; set; } = "openai/gpt-5.6-luna";
     public bool EnableFreeSpecialists { get; set; } = true;

@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Text;
@@ -44,6 +44,7 @@ public class Program
                 "console" => InitializeConsole(args),
                 "discord" or "bot" => InitializeDiscordFromConfiguration(args),
                 "knowledge" => InitializeKnowledgeAsync(args),
+                "self-test" => RunSelfTestAsync(args),
                 "verify-worker" => RunVerificationWorkerAsync(),
                 _ => PrintUsageAsync()
             });
@@ -80,11 +81,12 @@ public class Program
 
     private static Task PrintUsageAsync()
     {
-        Console.WriteLine("Usage: SER-AI <console|mcp|discord|knowledge>");
+        Console.WriteLine("Usage: SER-AI <console|mcp|discord|knowledge|self-test>");
         Console.WriteLine("  console  interactive AI assistant (requires ser-ai.json)");
         Console.WriteLine("  mcp      local MCP server over stdio");
         Console.WriteLine("  discord  Discord bot (requires ser-ai.json)");
         Console.WriteLine("  knowledge  refresh grounded documentation caches and print status");
+        Console.WriteLine("  self-test  check local libraries, SER help, LabAPI and script workers without network calls");
         Console.WriteLine("  --config <path>  optional path to a configuration file");
         return Task.CompletedTask;
     }
@@ -189,6 +191,47 @@ public class Program
         }
     }
 
+    private static async Task RunSelfTestAsync(string[] args)
+    {
+        SerAiConfiguration.Initialize(args);
+        CommonInitialize();
+        SerLanguageSpecification.ValidateAvailable();
+        SerLanguageSpecification.ValidateMethodCatalogAvailable();
+        foreach (var (name, result) in new[] {
+            ("methods", SER.Code.Plugin.Commands.HelpSystem.DocsProvider.GetMethodList()),
+            ("events", SER.Code.Plugin.Commands.HelpSystem.DocsProvider.GetEventsHelpPage()),
+            ("variables", SER.Code.Plugin.Commands.HelpSystem.DocsProvider.GetVariableList()),
+            ("flags", SER.Code.Plugin.Commands.HelpSystem.DocsProvider.GetFlagHelpPage()) })
+        {
+            if (string.IsNullOrWhiteSpace(result))
+                throw new InvalidDataException($"Self-test: SER {name} catalogue is empty.");
+            Console.WriteLine($"SELF_TEST_OK SER {name}");
+        }
+
+        var catalogue = SER.Code.Plugin.Commands.HelpSystem.SerSymbolCatalogue.Capture();
+        if (catalogue.Count == 0 || catalogue.Select(symbol => symbol.Id).Distinct().Count() != catalogue.Count)
+            throw new InvalidDataException("Self-test: SER symbol catalogue is empty or contains duplicate IDs.");
+        Console.WriteLine($"SELF_TEST_OK {catalogue.Count} searchable SER symbols; " +
+                          $"{EventHandler.AvailablePmerEvents.Count} ProjectMER events; {EventHandler.AvailableUcrEvents.Count} UCR events");
+
+        var labApi = LabApiKnowledgeStore.DescribeType("LabApi.Features.Wrappers.Player");
+        if (!labApi.Contains("Type: ", StringComparison.Ordinal))
+            throw new InvalidDataException($"Self-test: could not inspect LabAPI Player. {labApi}");
+        Console.WriteLine($"SELF_TEST_OK {LabApiKnowledgeStore.GetStatus()}");
+
+        // Exercise the actual child process, including its dependency resolver.
+        // First startup on a Pi can take considerably longer than a warm request.
+        var valid = await ScriptVerificationRunner.VerifyAsync("Reply \"Deployment check\"", TimeSpan.FromSeconds(30));
+        if (ScriptVerificationQueue.Classify(valid) != ScriptVerificationDisposition.Valid)
+            throw new InvalidDataException($"Self-test: valid script did not verify. {valid}");
+        var invalid = await ScriptVerificationRunner.VerifyAsync("DefinitelyNotASerMethod_DeploymentCheck", TimeSpan.FromSeconds(30));
+        if (ScriptVerificationQueue.Classify(invalid) != ScriptVerificationDisposition.Invalid ||
+            invalid.Contains("verification failed", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Self-test: invalid script did not produce a syntax diagnostic. {invalid}");
+        Console.WriteLine("SELF_TEST_OK isolated script worker accepts valid code and rejects invalid code");
+        Console.WriteLine("SELF_TEST_PASSED (offline; Discord login and external AI providers were not contacted)");
+    }
+
     private static async Task RunVerificationWorkerAsync()
     {
         CommonInitialize();
@@ -290,6 +333,7 @@ public class Program
                 Directory.GetCurrentDirectory(),
                 Path.Combine(AppContext.BaseDirectory, "references"),
                 Path.Combine(Directory.GetCurrentDirectory(), "references"),
+                Environment.GetEnvironmentVariable("SL_REFERENCES"),
                 Environment.GetEnvironmentVariable("SL_DEV_REFERENCES")
             };
 
@@ -311,7 +355,8 @@ public class Program
         UnityPatches.Patch();
         
         MethodIndex.AddAllDefinedMethodsInAssembly(Ser);
-        EventHandler.Initialize();
+        ToolingEventCatalog.Initialize();
+        SER.Code.ValueSystem.PropertySystem.ReferencePropertyRegistry.Initialize();
         VariableIndex.Initialize();
         Flag.RegisterFlags(Ser);
     }

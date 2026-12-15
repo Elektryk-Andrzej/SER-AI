@@ -57,6 +57,7 @@ public class AiService
 
     private void InitializeTools()
     {
+        _tools.Add(SerFindTool.CreateAiFunction());
         // Simple tools
         _tools.Add(AIFunctionFactory.Create(() => RunTool("serhelp_methods", null, DocsProvider.GetMethodList), "serhelp_methods", "Access all available SER methods."));
         _tools.Add(AIFunctionFactory.Create(() => RunTool("serhelp_events", null, DocsProvider.GetEventsHelpPage), "serhelp_events", "Access all available LabAPI events."));
@@ -74,7 +75,11 @@ public class AiService
         {
             return RunTool("serhelp", input, () =>
             {
-                DocsProvider.GetGeneralOutput(new ArraySegment<string>(input.Split(' ')), out var response);
+                DocsProvider.GetGeneralOutput(
+                    new ArraySegment<string>(input.Split(' ')),
+                    new SerAiSender(),
+                    out var response
+                );
                 return response;
             });
         }, "serhelp", "Get information about a given input (method, enum, keyword, event etc)."));

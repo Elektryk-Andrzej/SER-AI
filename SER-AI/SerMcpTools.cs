@@ -8,6 +8,10 @@ namespace SER_AI;
 [McpServerToolType]
 public static class SerMcpTools
 {
+    [McpServerTool(Name = "ser_find"), Description("Find SER methods, events, event variables, enums, properties, keywords, variables and flags by name or purpose. Returns canonical SER records.")]
+    public static Task<string> SerFind(string query, int limit = 10, CancellationToken cancellationToken = default)
+        => SerFindTool.FindAsync(query, limit, cancellationToken);
+
     [McpServerTool, Description("Lists all available SER methods.")]
     public static string ListMethods() => Run("list_methods", null, DocsProvider.GetMethodList);
 
@@ -34,7 +38,11 @@ public static class SerMcpTools
     {
         return Run("serhelp", input, () =>
         {
-            DocsProvider.GetGeneralOutput(new ArraySegment<string>(input.Split(' ', StringSplitOptions.RemoveEmptyEntries)), out var response);
+            DocsProvider.GetGeneralOutput(
+                new ArraySegment<string>(input.Split(' ', StringSplitOptions.RemoveEmptyEntries)),
+                new SerAiSender(), 
+                out var response
+            );
             return response;
         });
     }

@@ -50,6 +50,7 @@ public sealed partial class SerDocsModule : InteractionModuleBase<SocketInteract
         {
             DocsProvider.GetGeneralOutput(
                 new ArraySegment<string>(query.Split(' ', StringSplitOptions.RemoveEmptyEntries)),
+                new SerAiSender(),
                 out var response);
 
             var pages = BuildPages(response).ToList();

@@ -26,25 +26,28 @@
     </PropertyGroup>
 
     <!--
-      The host runs dotnet restore/run without environment variables. Release
-      references are therefore kept in the repository's references directory.
-      SL_DEV_REFERENCES remains a compatibility fallback for local Rider builds.
+      Game and plugin reference assemblies are resolved from SL_REFERENCES
+      (standard SCP:SL plugin convention) and are not tracked in Git.
+      SL_DEV_REFERENCES and a local references/ directory remain optional fallbacks.
     -->
     <PropertyGroup>
+      <SerReferenceRoot Condition="'$(SerReferenceRoot)' == '' and '$(SL_REFERENCES)' != ''">$(SL_REFERENCES)</SerReferenceRoot>
+      <SerReferenceRoot Condition="'$(SerReferenceRoot)' == '' and '$(SL_DEV_REFERENCES)' != ''">$(SL_DEV_REFERENCES)</SerReferenceRoot>
       <SerReferenceRoot Condition="'$(SerReferenceRoot)' == '' and Exists('$(MSBuildProjectDirectory)/references')">$(MSBuildProjectDirectory)/references</SerReferenceRoot>
-      <SerReferenceRoot Condition="'$(SerReferenceRoot)' == ''">$(SL_DEV_REFERENCES)</SerReferenceRoot>
+      <SerAssemblyPath Condition="'$(SerAssemblyPath)' == ''">$(SerReferenceRoot)/SER.dll</SerAssemblyPath>
     </PropertyGroup>
 
     
     <ItemGroup>
       <PackageReference Include="Discord.Net" Version="3.19.1" />
-      <PackageReference Include="ExMod.Exiled" Version="9.13.3" />
+      <PackageReference Include="ExMod.Exiled" Version="9.15.2" GeneratePathProperty="true" />
       <PackageReference Include="Microsoft.Extensions.AI" Version="10.6.0" />
       <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.6.0" />
       <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
       <PackageReference Include="ModelContextProtocol" Version="0.8.0-preview.1" />
       <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-      <PackageReference Include="Northwood.LabAPI" Version="1.1.6.1" />
+      <PackageReference Include="Northwood.LabAPI" Version="1.1.7" />
+      <PackageReference Include="YamlDotNet" Version="16.0.0" />
     </ItemGroup>
 
     <ItemGroup>
@@ -54,6 +57,14 @@
     <ItemGroup>
 
         <None Include="SER language specification.md"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest" />
+
+        <!-- The EXILED package uses a different filename for this assembly.
+             The standalone resolver needs its canonical name to avoid loading
+             an older game assembly from references/ instead. -->
+        <None Include="$(PkgExMod_Exiled)/lib/net48/Assembly-CSharp-Publicized.dll"
+              Link="Assembly-CSharp.dll"
               CopyToOutputDirectory="PreserveNewest"
               CopyToPublishDirectory="PreserveNewest" />
 
@@ -85,7 +96,7 @@
             <Private>true</Private>
         </Reference>
         <Reference Include="SER">
-          <HintPath>$(SerReferenceRoot)/SER.dll</HintPath>
+          <HintPath>$(SerAssemblyPath)</HintPath>
           <Private>true</Private>
         </Reference>
         <Reference Include="UnityEngine">

@@ -5,6 +5,10 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <SerReferenceRoot Condition="'$(SerReferenceRoot)' == '' and '$(SL_REFERENCES)' != ''">$(SL_REFERENCES)</SerReferenceRoot>
+    <SerReferenceRoot Condition="'$(SerReferenceRoot)' == '' and '$(SL_DEV_REFERENCES)' != ''">$(SL_DEV_REFERENCES)</SerReferenceRoot>
+    <SerReferenceRoot Condition="'$(SerReferenceRoot)' == '' and Exists('../SER-AI/references')">../SER-AI/references</SerReferenceRoot>
+    <SerAssemblyPath Condition="'$(SerAssemblyPath)' == ''">$(SerReferenceRoot)/SER.dll</SerAssemblyPath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,5 +22,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SER-AI\SER-AI.csproj" />
+    <Reference Include="SER"><HintPath>$(SerAssemblyPath)</HintPath></Reference>
   </ItemGroup>
 </Project>

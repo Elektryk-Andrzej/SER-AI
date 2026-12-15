@@ -167,6 +167,13 @@ internal static partial class LabApiKnowledgeStore
                 yield return Path.Combine(directory.FullName, "references", "LabApi.dll");
             }
         }
+
+        foreach (var envVar in new[] { "SL_REFERENCES", "SL_DEV_REFERENCES" })
+        {
+            var envPath = Environment.GetEnvironmentVariable(envVar);
+            if (!string.IsNullOrWhiteSpace(envPath))
+                yield return Path.Combine(envPath, "LabApi.dll");
+        }
     }
 
     private static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
